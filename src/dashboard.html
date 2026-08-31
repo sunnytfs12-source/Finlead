@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>FinLead Pro-Scraper Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .gradient-bg { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+  </style>
+</head>
+<body class="bg-gray-900 text-white min-h-screen">
+  <div class="gradient-bg min-h-screen p-6">
+    <div class="max-w-6xl mx-auto">
+      <h1 class="text-5xl font-bold text-center mb-2">FinLead Pro-Scraper</h1>
+      <p class="text-center text-purple-200 mb-10">Extract AUM & Revenue from Wealth Management Firms</p>
+
+      <!-- Step 1: Input URLs -->
+      <div class="bg-white/10 backdrop-blur-lg rounded-2xl p-8 mb-8">
+        <h2 class="text-2xl font-bold mb-6">Step 1: Input Company URLs</h2>
+        <div class="grid md:grid-cols-2 gap-6">
+          <div>
+            <label class="block text-sm font-medium mb-2">Single URL</label>
+            <input id="singleUrl" type="text" placeholder="https://example.com/about" class="w-full px-4 py-3 rounded-lg bg-white/20 border border-white/30 focus:outline-none focus:border-purple-400"/>
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-2">Or Upload CSV (URL column)</label>
+            <input id="csvUpload" type="file" accept=".csv" class="w-full px-4 py-3 rounded-lg bg-white/20 border border-white/30 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:bg-purple-600"/>
+          </div>
+        </div>
+        <button onclick="startScraping()" class="mt-6 px-8 py-4 bg-gradient-to-r from-purple-600 to-pink-600 rounded-xl font-bold hover:scale-105 transition">
+          Start Scraping AUM/Revenue
+        </button>
+      </div>
+
+      <!-- Progress -->
+      <div id="progress" class="hidden bg-white/10 backdrop-blur-lg rounded-2xl p-8 mb-8">
+        <h3 class="text-xl font-bold mb-4">Scraping Progress</h3>
+        <div class="text-3xl font-mono" id="counter">0 / 0</div>
+        <div class="w-full bg-gray-700 rounded-full h-6 mt-4">
+          <div id="bar" class="bg-gradient-to-r from-green-400 to-blue-500 h-6 rounded-full transition-all duration-500" style="width: 0%"></div>
+        </div>
+        <div id="log" class="mt-6 font-mono text-sm max-h-64 overflow-y-auto bg-black/30 p-4 rounded"></div>
+      </div>
+
+      <!-- Results Table -->
+      <div id="results" class="hidden bg-white/10 backdrop-blur-lg rounded-2xl p-8">
+        <div class="flex justify-between items-center mb-6">
+          <h2 class="text-2xl font-bold">Results (<span id="count">0</span> firms)</h2>
+          <button onclick="exportExcel()" class="px-6 py-3 bg-green-600 rounded-lg font-bold hover:bg-green-700">
+            Export to Excel
+          </button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left">
+            <thead class="bg-white/20">
+              <tr>
+                <th class="p-3">Company</th>
+                <th class="p-3">AUM (USD Millions)</th>
+                <th class="p-3">Raw Text</th>
+                <th class="p-3">Website</th>
+              </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let allResults = [];
+    let total = 0;
+    let processed = 0;
+
+    async function startScraping() {
+      allResults = [];
+      processed = 0;
+      const urls = [];
+
+      // Get single URL
+      const single = document.getElementById('singleUrl').value.trim();
+      if (single) urls.push(single);
+
+      // Get from CSV
+      const fileInput = document.getElementById('csvUpload');
+      if (fileInput.files[0]) {
+        const text = await fileInput.files[0].text();
+        const lines = text.split('\n');
+        lines.forEach(line => {
+          const cols = line.split(',');
+          cols.forEach(col => {
+            const url = col.trim().replace(/^"|"$/g, '');
+            if (url.startsWith('http')) urls.push(url);
+          });
+        });
+      }
+
+      if (urls.length === 0) {
+        alert("Please enter a URL or upload a CSV");
+        return;
+      }
+
+      total = urls.length;
+      document.getElementById('counter').textContent = `0 / ${total}`;
+      document.getElementById('progress').classList.remove('hidden');
+      document.getElementById('log').innerHTML = '';
+
+      for (const url of urls) {
+        try {
+          const res = await fetch('/api/scrape', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url })
+          });
+          const data = await res.json();
+          if (data.usdMillions > 50) {
+            allResults.push({ ...data, website: url });
+            log(`Found → ${data.companyName} | $${data.usdMillions.toLocaleString()}M`);
+          } else {
+            log(`Skipped → ${data.companyName} (below threshold)`);
+          }
+        } catch (err) {
+          log(`Failed → ${url}`);
+        }
+        processed++;
+        updateProgress();
+      }
+
+      showResults();
+    }
+
+    function updateProgress() {
+      document.getElementById('counter').textContent = `${processed} / ${total}`;
+      document.getElementById('bar').style.width = `${(processed/total)*100}%`;
+    }
+
+    function log(msg) {
+      const div = document.createElement('div');
+      div.textContent = msg;
+      document.getElementById('log').appendChild(div);
+      div.scrollIntoView();
+    }
+
+    function showResults() {
+      document.getElementById('count').textContent = allResults.length;
+      const tbody = document.getElementById('tableBody');
+      tbody.innerHTML = allResults.map(r => `
+        <tr class="border-t border-white/10">
+          <td class="p-3 font-bold">${r.companyName}</td>
+          <td class="p-3 text-green-400">$${r.usdMillions.toLocaleString()}</td>
+          <td class="p-3 text-sm">${r.raw}</td>
+          <td class="p-3"><a href="${r.website}" target="_blank" class="text-blue-400 underline">Link</a></td>
+        </tr>
+      `).join('');
+      document.getElementById('results').classList.remove('hidden');
+    }
+
+    function exportExcel() {
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.json_to_sheet(allResults.map(r => ({
+        "Company Name": r.companyName,
+        "AUM (USD Millions)": r.usdMillions,
+        "Raw Text": r.raw,
+        "Website": r.website,
+        "Scraped At": new Date().toISOString()
+      })));
+      XLSX.utils.book_append_sheet(wb, ws, "Leads");
+      XLSX.writeFile(wb, "FinLead_Results.xlsx");
+    }
+  </script>
+</body>
+</html>

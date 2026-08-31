@@ -1,0 +1,23 @@
+[
+  {
+    "companyName": "Discover Vanguard’s Rich History and Legacy",
+    "estimatedAumUsdMillions": 350,
+    "rawText": "$350 million",
+    "website": "https://investor.vanguard.com/about-us",
+    "scrapedAt": "2026-01-27T12:02:38.070Z"
+  },
+  {
+    "companyName": "Our Company",
+    "estimatedAumUsdMillions": 4000000,
+    "rawText": "$4 trillion",
+    "website": "https://www.aboutschwab.com/our-company",
+    "scrapedAt": "2026-01-27T12:02:43.909Z"
+  },
+  {
+    "companyName": "About Us",
+    "estimatedAumUsdMillions": 3700000,
+    "rawText": "$3.7 trillion",
+    "website": "https://am.jpmorgan.com/us/en/asset-management/adv/about-us/",
+    "scrapedAt": "2026-01-27T12:02:44.915Z"
+  }
+]

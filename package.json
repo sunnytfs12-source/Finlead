@@ -1,0 +1,22 @@
+{
+  "name": "finlead-pro-scraper",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Extract investment firms with real Revenue/AUM – ultra fast & cheap",
+  "main": "src/main.js",
+"scripts": {
+  "start": "node src/main.js",
+  "scrape": "apify run",
+  "dashboard": "cross-env MODE=dashboard apify run"
+},
+  "dependencies": {
+    "apify": "^3.5.3",
+    "cheerio": "^1.0.0-rc.12",
+    "crawlee": "^3.15.3"
+  },
+  "author": "Your Name",
+  "license": "ISC",
+  "devDependencies": {
+    "cross-env": "^10.1.0"
+  }
+}
